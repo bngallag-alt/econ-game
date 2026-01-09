@@ -29,7 +29,9 @@
     <div id="intro">
         <h1>Choices, Choices, Choices</h1>
         <p>You are the typical high school student living in San Jose, California. You want free time, you want money, you want it all. Now, using your economic skills, you have to make some choices.</p>
+        <p><strong>INSTRUCTIONS</strong>You will have 5 choices to make. Do you want to maximize your money? Your time? You decide.</p>
         <p><strong>YOUR JOB</strong> At the end of the month, your boss calls you in to work for every single hour of free time you have left. You will earn <strong>$7.00/hour</strong> for that time.</p>
+        <p><strong>HINT</strong> At the end you will get $7 an hour. How much is your time worth?</p>
         <button onclick="startGame()">Clock In</button>
     </div>
 
@@ -77,8 +79,8 @@
     
     function emergencyTrade(type) { 
         emergencyUsed = true;
-        if (type === 'cash' && hours >= 5) { hours -= 5; cash += 20; } 
-        else if (type === 'time' && cash >= 50) { cash -= 50; hours += 5; } 
+        if (type === 'cash' && hours >= 5) { hours -= 8; cash += 20; } 
+        else if (type === 'time' && cash >= 50) { cash -= 70; hours += 5; } 
         updateStats(); loadScenario(); 
     }
     
