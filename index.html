@@ -1,125 +1,643 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-    <title>The Hidden Cost: Final Edition</title>
-    <style>
-        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 850px; margin: 40px auto; padding: 20px; line-height: 1.6; background-color: #f0f2f5; color: #333; }
-        .card { background: white; padding: 35px; border-radius: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); border-top: 10px solid #2c3e50; }
-        .stats-bar { display: flex; justify-content: space-around; font-weight: bold; margin-bottom: 25px; background: #2c3e50; color: white; padding: 20px; border-radius: 10px; position: sticky; top: 10px; z-index: 100; border: 2px solid #34495e; }
-        .option-box { background: #ffffff; border: 2px solid #e0e0e0; padding: 25px; margin: 15px 0; border-radius: 12px; cursor: pointer; transition: all 0.3s ease; }
-        .option-box:hover:not(.disabled) { border-color: #3498db; background: #f7fbff; transform: translateY(-3px); }
-        .cost-tag { display: inline-block; background: #f8d7da; color: #721c24; padding: 4px 10px; border-radius: 4px; font-size: 0.9em; font-weight: bold; margin-top: 10px; margin-right: 10px; }
-        .time-tag { display: inline-block; background: #fff3cd; color: #856404; padding: 4px 10px; border-radius: 4px; font-size: 0.9em; font-weight: bold; }
-        .disabled { opacity: 0.4; background: #f8f9fa; cursor: not-allowed; border-style: dashed; }
-        .safety-net { background: #fff3f3; border: 2px dashed #c0392b; padding: 20px; border-radius: 10px; margin-top: 20px; display: none; }
-        button { background: #27ae60; color: white; border: none; padding: 15px 30px; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 16px; transition: 0.2s; }
-        button:hover { background: #219150; }
-        .ending-box { background: #fdfdfd; padding: 25px; border-radius: 12px; border: 2px solid #2c3e50; margin-top: 10px; }
-        .labor-report { background: #eef7ff; padding: 15px; border-radius: 8px; margin: 20px 0; border: 1px solid #3498db; }
-    </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AP Gov Concept Mapper</title>
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --panel: #ffffff;
+      --line: #d8deea;
+      --text: #1f2a44;
+      --muted: #53627c;
+      --concept: #2f80ed;
+      --case: #e74c3c;
+      --clause: #27ae60;
+      --example: #8e44ad;
+      --shadow: 0 8px 24px rgba(22, 34, 66, 0.08);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    .app {
+      height: 100vh;
+      display: grid;
+      grid-template-rows: auto 1fr;
+    }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 16px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--line);
+      box-shadow: var(--shadow);
+      z-index: 10;
+    }
+
+    .topbar label { font-size: 0.95rem; font-weight: 600; }
+
+    select,
+    button,
+    input[type="url"] {
+      border: 1px solid #bcc7dd;
+      border-radius: 8px;
+      background: #fff;
+      color: var(--text);
+      padding: 8px 10px;
+      font-size: 0.95rem;
+    }
+
+    button {
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    button.primary {
+      background: #1f6feb;
+      color: #fff;
+      border-color: #1f6feb;
+    }
+
+    .toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.9rem;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid #bcc7dd;
+      background: #fff;
+    }
+
+    .toggle input { accent-color: #1f6feb; }
+
+    .workspace {
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 1fr 320px;
+      gap: 12px;
+      padding: 12px;
+    }
+
+    #graphWrap {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    #graph {
+      width: 100%;
+      height: 100%;
+      min-height: 520px;
+    }
+
+    .legend {
+      position: absolute;
+      left: 12px;
+      bottom: 12px;
+      background: rgba(255,255,255,0.92);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .legend-row { display: flex; align-items: center; gap: 6px; margin: 3px 0; }
+    .dot { width: 12px; height: 12px; border-radius: 50%; }
+
+    aside {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 14px;
+      overflow: auto;
+    }
+
+    aside h2 { margin-top: 0; font-size: 1.15rem; }
+    aside h3 { margin-bottom: 6px; font-size: 0.96rem; }
+    aside p { color: var(--muted); margin-top: 0; }
+
+    .pill {
+      display: inline-block;
+      margin-right: 6px;
+      margin-bottom: 6px;
+      border-radius: 999px;
+      background: #edf2ff;
+      color: #234;
+      padding: 4px 8px;
+      font-size: 0.78rem;
+    }
+
+    .teacher-controls {
+      display: none;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .teacher-mode .teacher-controls { display: inline-flex; }
+    .teacher-mode text.node-label { font-size: 16px; font-weight: 700; }
+
+    @media (max-width: 980px) {
+      .workspace { grid-template-columns: 1fr; }
+      aside { min-height: 260px; }
+    }
+  </style>
 </head>
 <body>
+  <div class="app" id="appRoot">
+    <div class="topbar">
+      <label for="conceptSelect">Start Concept:</label>
+      <select id="conceptSelect"></select>
+      <button id="loadStart" class="primary">Load Concept</button>
 
-<div class="stats-bar">
-    <div>Wallet: $<span id="cash-display">250.00</span></div>
-    <div>Time Left: <span id="time-display">40.00</span> hrs</div>
-</div>
+      <label class="toggle"><input type="checkbox" id="quizMode" /> Quiz Mode</label>
+      <button id="revealQuiz" disabled>Reveal</button>
 
-<div id="game-container" class="card">
-    <div id="intro">
-        <h1>Choices, Choices, Choices</h1>
-        <p>You are the typical high school student living in San Jose, California. You want free time, you want money, you want it all. Now, using your economic skills, you have to make some choices.</p>
-        <p><strong>INSTRUCTIONS</strong>You will have 5 choices to make. Do you want to maximize your money? Your time? You decide.</p>
-        <p><strong>YOUR JOB</strong> At the end of the month, your boss calls you in to work for every single hour of free time you have left. You will earn <strong>$7.00/hour</strong> for that time.</p>
-        <p><strong>HINT</strong> At the end you will get $7 an hour. How much is your time worth?</p>
-        <button onclick="startGame()">Clock In</button>
+      <label class="toggle"><input type="checkbox" id="teacherMode" /> Teacher Mode</label>
+      <div class="teacher-controls">
+        <button id="revealStep">Reveal Next</button>
+        <button id="highlightLinks">Highlight Connections</button>
+      </div>
+
+      <button id="resetMap">Reset Map</button>
+      <button id="exportPng">Export Image</button>
+
+      <input id="csvUrl" type="url" size="42" placeholder="Google Sheet CSV URL (optional)" />
+      <button id="reloadData">Load CSV</button>
     </div>
 
-    <div id="scenario-ui" style="display:none;">
-        <h2 id="scenario-title"></h2>
-        <p id="scenario-desc" style="font-style: italic; color: #555;"></p>
-        <div id="optA" class="option-box" onclick="processChoice('optA')"><strong id="optA-name"></strong><br><span id="optA-text"></span><br><span class="cost-tag" id="optA-cash"></span><span class="time-tag" id="optA-time"></span></div>
-        <div id="optB" class="option-box" onclick="processChoice('optB')"><strong id="optB-name"></strong><br><span id="optB-text"></span><br><span class="cost-tag" id="optB-cash"></span><span class="time-tag" id="optB-time"></span></div>
-        <div id="safety-net" class="safety-net"><h3>⚠️ Resource Shortage!</h3><p>You can't afford either path. You must take an emergency trade to finish the month:</p><button onclick="emergencyTrade('cash')" id="btn-get-cash" style="background:#2980b9; margin-bottom:10px;">Sell 5hrs for $20 (High-Stress OT)</button><button onclick="emergencyTrade('time')" id="btn-get-time" style="background:#8e44ad;">Pay $50 for 5hrs (Hire a Helper)</button></div>
-    </div>
-
-    <div id="result-ui" style="display:none;">
-        <div class="ending-box">
-            <h2 id="narrative-title" style="margin-top:0;"></h2>
-            <p id="narrative-text"></p>
+    <div class="workspace">
+      <div id="graphWrap">
+        <svg id="graph" aria-label="AP Government concept network"></svg>
+        <div class="legend">
+          <div class="legend-row"><span class="dot" style="background:#2f80ed"></span>Concept</div>
+          <div class="legend-row"><span class="dot" style="background:#e74c3c"></span>Supreme Court Case</div>
+          <div class="legend-row"><span class="dot" style="background:#27ae60"></span>Constitutional Clause</div>
+          <div class="legend-row"><span class="dot" style="background:#8e44ad"></span>Real-world Example</div>
         </div>
+      </div>
 
-        <div class="labor-report">
-            <h3>🗓️ Month-End Labor Report</h3>
-            <p id="labor-breakdown"></p>
-        </div>
+      <aside>
+        <h2 id="infoTitle">Select a node</h2>
+        <p id="infoType">Node details will appear here.</p>
 
-        <h2 id="final-score" style="text-align: center; color: #27ae60;"></h2>
-        <button onclick="location.reload()" style="width:100%; margin-top:20px;">Restart Month</button>
+        <h3>Definition</h3>
+        <p id="infoDefinition">—</p>
+
+        <h3>Related Court Cases</h3>
+        <div id="infoCases"></div>
+
+        <h3>Related Clauses</h3>
+        <div id="infoClauses"></div>
+
+        <h3>Real World Example</h3>
+        <p id="infoExample">—</p>
+
+        <h3>Practice Question</h3>
+        <p id="infoQuestion">—</p>
+      </aside>
     </div>
-</div>
+  </div>
 
-<script>
-    let cash = 250.00; let hours = 40.00; let currentRound = 0; const wage = 7.00;
-    let emergencyUsed = false;
+  <script>
+    const SAMPLE_CSV = `concept,definition,type,related_concepts,related_cases,related_clauses,real_world_example,practice_question
+Federalism,Power shared between national and state governments,concept,Reserved Powers;Concurrent Powers;Commerce Clause,McCulloch v. Maryland;United States v. Lopez,Tenth Amendment;Necessary and Proper Clause,State marijuana laws vs federal law,How does federalism create policy differences across states?
+Separation of Powers,Power split among three branches to prevent tyranny,concept,Checks and Balances;Judicial Review;Congressional Oversight,Youngstown Sheet & Tube Co. v. Sawyer,Articles I II III,Congressional hearings on executive actions,Why does separation of powers slow government action?
+Judicial Review,Power of courts to evaluate constitutionality,concept,Separation of Powers;Civil Liberties;Rule of Law,Marbury v. Madison;Brown v. Board of Education,Article III;Supremacy Clause,Federal court striking down state policy,How does judicial review protect minority rights?
+Commerce Clause,Congress may regulate interstate commerce,constitutional clause,Federalism;Necessary and Proper Clause;Elastic Power,Gibbons v. Ogden;United States v. Lopez,Commerce Clause,Regulation of online sales between states,How has the commerce clause expanded national power?
+Civil Liberties,Individual protections from government action,concept,Incorporation Doctrine;Due Process;Judicial Review,Tinker v. Des Moines;Miranda v. Arizona,First Amendment;Fourth Amendment;Fourteenth Amendment,School speech disputes,Which amendment most often appears in student rights cases?
+Checks and Balances,Each branch can limit the others,concept,Separation of Powers;Veto;Judicial Review,United States v. Nixon,Articles I II III,Senate rejecting executive appointments,Give one recent example of checks and balances in action.
+Reserved Powers,Powers kept by states under the Constitution,concept,Federalism;Tenth Amendment,Printz v. United States,Tenth Amendment,State control of election administration,How do reserved powers affect local policy?
+Concurrent Powers,Powers shared by state and national governments,concept,Federalism;Taxation;Law Enforcement,South Dakota v. Dole,Tenth Amendment,Both levels collect taxes,What is one concurrent power and why does it matter?
+Necessary and Proper Clause,Allows implied powers to carry out enumerated powers,constitutional clause,Commerce Clause;Elastic Power;Federalism,McCulloch v. Maryland,Necessary and Proper Clause,Creation of a national bank,How does implied power change over time?
+Incorporation Doctrine,Applies Bill of Rights protections to states via 14th Amendment,concept,Civil Liberties;Due Process;Selective Incorporation,Gitlow v. New York;Mapp v. Ohio,Fourteenth Amendment,State police must follow exclusionary rule,Why is incorporation central to civil liberties?
+Due Process,Government must respect legal rights before depriving life liberty or property,constitutional clause,Civil Liberties;Incorporation Doctrine;Equal Protection,Roe v. Wade;Gideon v. Wainwright,Fifth Amendment;Fourteenth Amendment,School suspension hearings,What is the difference between procedural and substantive due process?
+Rule of Law,No one including leaders is above the law,concept,Judicial Review;Civil Liberties;Checks and Balances,United States v. Nixon,Supremacy Clause,Courts requiring release of official records,Why is rule of law essential in a democracy?
+Congressional Oversight,Congress monitors executive branch implementation,concept,Separation of Powers;Checks and Balances;Bureaucracy,McGrain v. Daugherty,Article I,Congressional testimony by agency heads,How does oversight influence policy outcomes?
+Elastic Power,Practical expansion of enumerated powers through interpretation,concept,Necessary and Proper Clause;Commerce Clause;Federalism,United States v. Comstock,Necessary and Proper Clause,Federal criminal statutes beyond explicit text,What are benefits and risks of elastic power?
+Veto,Presidential rejection of legislation passed by Congress,concept,Checks and Balances;Separation of Powers,INS v. Chadha,Article I Section 7,President vetoes spending bill,How can Congress respond to a presidential veto?
+Taxation,Government collection of revenue to fund services,concept,Concurrent Powers;Federalism;Spending Power,National Federation of Independent Business v. Sebelius,Article I Section 8,Federal and state income taxes,How can taxation be used to shape behavior?
+Law Enforcement,Execution of laws by national and state authorities,concept,Concurrent Powers;Federalism;Civil Liberties,Terry v. Ohio,Fourth Amendment,Task forces between FBI and local police,How do civil liberties constrain law enforcement?
+Selective Incorporation,Case-by-case application of rights to states,concept,Incorporation Doctrine;Civil Liberties;Due Process,Palko v. Connecticut;Duncan v. Louisiana,Fourteenth Amendment,Jury trial rights in state courts,Why was incorporation selective rather than automatic?
+Equal Protection,Government must treat similarly situated people alike,constitutional clause,Civil Liberties;Due Process;Rule of Law,Brown v. Board of Education;Obergefell v. Hodges,Fourteenth Amendment,Challenges to discriminatory laws,How does equal protection analysis vary by classification?
+Bureaucracy,Federal agencies that implement policy,concept,Congressional Oversight;Separation of Powers;Rulemaking,Chevron U.S.A. Inc. v. NRDC,Article II;Necessary and Proper Clause,EPA emissions rules,Who controls the bureaucracy in practice?`;
 
-    const scenarios = [
-        { title: "Round 1: SHOPPING!", desc: "You are going to school, and you want to be cool. So you buy clothes.", optA: { name: "Retail Store", text: "You'll get the best of the best. You'll get it in record time. But it doesn't come cheap.", cash: 60, time: 1 }, optB: { name: "Thrift Hunt", text: "You gonna pop some tags. Only got $20 in your pocket.", cash: 20, time: 10 } },
-        { title: "Round 2: The Trip Home", desc: "Vacation! How do you want to get there?", optA: { name: "Direct Flight", text: "Free pretzels. A tiny little can of Sprite. And best of all, you are home in no time.", cash: 140, time: 2 }, optB: { name: "Multi-Bus", text: "Your back hurts. It smells a bit like your Aunt Jean. The guy sitting next to you keeps asking if you have 'Kelpies'. But it's WAYYY cheaper.", cash: 60, time: 12 } },
-        { title: "Round 3: Gas Station", desc: "Your car is out of gas, and you will be stuck without more", optA: { name: "Corner Station", text: "Premium gas, nice and quick. You won't notice the difference, but your car would feel joy. If cars could feel.", cash: 50, time: 0.1 }, optB: { name: "Costco Gas", text: "Come for the gas, stay for the rotisserie chicken.", cash: 42, time: 1 } },
-        { title: "Round 4: Research Paper", desc: "A huge paper is due Monday.", optA: { name: "Hire a tutor", text: "Get someone to check out your paper for you. Pretend AI doesn't exist.", cash: 40, time: 4 }, optB: { name: "Manual Search", text: "Do it all yourself! It only takes 12 hours and a little bit of sanity.", cash: 0, time: 12 } },
-        { title: "Round 5: Car Detail", desc: "Your car is hideous and you have a big date coming up", optA: { name: "Pro Detailer", text: "15 mins. Perfect clean.", cash: 90, time: 0.25 }, optB: { name: "Scrub, Scrub, Scrub", text: "5 hours of scrubbing. You show up to your date late and tired.", cash: 10, time: 5 } }
-    ];
+    const typeColors = {
+      concept: '#2f80ed',
+      case: '#e74c3c',
+      clause: '#27ae60',
+      example: '#8e44ad'
+    };
 
-    function startGame() { document.getElementById('intro').style.display = 'none'; document.getElementById('scenario-ui').style.display = 'block'; loadScenario(); }
-    function loadScenario() { let s = scenarios[currentRound]; document.getElementById("scenario-title").innerText = s.title; document.getElementById("scenario-desc").innerText = s.desc; updateButton("optA", s.optA); updateButton("optB", s.optB); checkCrisis(s); }
-    function updateButton(id, data) { let btn = document.getElementById(id); document.getElementById(id + "-name").innerText = data.name; document.getElementById(id + "-text").innerText = data.text; document.getElementById(id + "-cash").innerText = "Cash: $" + data.cash; document.getElementById(id + "-time").innerText = "Time: " + data.time + " hrs"; btn.classList.toggle("disabled", (cash < data.cash || hours < data.time)); }
-    function processChoice(id) { let choice = scenarios[currentRound][id]; if (cash >= choice.cash && hours >= choice.time) { cash -= choice.cash; hours -= choice.time; currentRound++; updateStats(); if (currentRound < scenarios.length) loadScenario(); else finishGame(); } }
-    function checkCrisis(s) { const canA = (cash >= s.optA.cash && hours >= s.optA.time); const canB = (cash >= s.optB.cash && hours >= s.optB.time); document.getElementById("safety-net").style.display = (!canA && !canB) ? "block" : "none"; }
-    
-    function emergencyTrade(type) { 
-        emergencyUsed = true;
-        if (type === 'cash' && hours >= 5) { hours -= 8; cash += 20; } 
-        else if (type === 'time' && cash >= 50) { cash -= 70; hours += 5; } 
-        updateStats(); loadScenario(); 
+    const state = {
+      allNodes: new Map(),
+      allLinks: [],
+      visibleNodes: new Map(),
+      visibleLinks: [],
+      hiddenQueue: [],
+      selectedNode: null,
+      quizMode: false,
+      teacherMode: false,
+      highlightOn: false
+    };
+
+    const svg = d3.select('#graph');
+    const g = svg.append('g');
+    const linkLayer = g.append('g');
+    const linkLabelLayer = g.append('g');
+    const nodeLayer = g.append('g');
+
+    const zoom = d3.zoom().scaleExtent([0.4, 2.3]).on('zoom', (event) => g.attr('transform', event.transform));
+    svg.call(zoom);
+
+    let simulation = null;
+
+    function parseList(text) {
+      if (!text) return [];
+      return text.split(';').map((v) => v.trim()).filter(Boolean);
     }
-    
-    function updateStats() { document.getElementById("cash-display").innerText = cash.toFixed(2); document.getElementById("time-display").innerText = hours.toFixed(2); }
 
-    function finishGame() {
-        document.getElementById("scenario-ui").style.display = "none";
-        document.getElementById("result-ui").style.display = "block";
-        let earnings = hours * wage;
-        let total = cash + earnings;
-        
-        let title = ""; let text = "";
-        
-        // Narrative Logic
-        if (emergencyUsed) {
-            title = "📉 The Survivalist";
-            text = "You were forced to trade resources at a penalty rate. Because you didn't balance your initial budget, you ended up 'paying' the system just to stay afloat. You're starting next month behind the curve.";
-        } else if (total >= 430 && hours >= 12) {
-            title = "🏆 The Efficiency Expert";
-            text = "You found the 'Sweet Spot'. You saved money when it was cheap to do so, and spent money when your time was too valuable to waste. You've maximized your wealth without losing your sanity.";
-        } else if (hours < 10) {
-            title = "😫 The Burnout";
-            text = "Your bank account is full, but you are physically and mentally spent. You spent so many hours 'saving money' that you have no time left to actually enjoy it. You are Wealthy, but Time Poor.";
-        } else {
-            title = "☕ The Leisure Class";
-            text = "You prioritized your time and avoided the grind. You aren't as 'wealthy' as others, but you're well-rested. You traded cash for convenience, a choice that gave you a peaceful month.";
+    function normalizeType(type, label = '') {
+      const t = (type || '').toLowerCase().trim();
+      if (t.includes('case')) return 'case';
+      if (t.includes('clause') || t.includes('amendment') || t.includes('article')) return 'clause';
+      if (t.includes('example')) return 'example';
+      if (label.includes(' v. ')) return 'case';
+      if (label.includes('Amendment') || label.includes('Clause') || label.startsWith('Article')) return 'clause';
+      return 'concept';
+    }
+
+    function addNode(id, payload) {
+      if (!state.allNodes.has(id)) {
+        state.allNodes.set(id, { id, ...payload });
+      }
+    }
+
+    function addLink(source, target, relation) {
+      const key = `${source}|${target}|${relation}`;
+      if (!state.allLinks.some((l) => l.key === key)) {
+        state.allLinks.push({ source, target, relation, key });
+      }
+    }
+
+    function parseCsvData(csvText) {
+      state.allNodes.clear();
+      state.allLinks = [];
+
+      const rows = d3.csvParse(csvText);
+      rows.forEach((row) => {
+        const concept = row.concept?.trim();
+        if (!concept) return;
+
+        const baseType = normalizeType(row.type || 'concept', concept);
+        addNode(concept, {
+          label: concept,
+          type: baseType,
+          definition: row.definition || '',
+          related_cases: parseList(row.related_cases),
+          related_clauses: parseList(row.related_clauses),
+          related_concepts: parseList(row.related_concepts),
+          real_world_example: row.real_world_example || '',
+          practice_question: row.practice_question || ''
+        });
+      });
+
+      rows.forEach((row) => {
+        const source = row.concept?.trim();
+        if (!source || !state.allNodes.has(source)) return;
+
+        parseList(row.related_concepts).forEach((target) => {
+          addNode(target, { label: target, type: normalizeType('concept', target), definition: '' });
+          addLink(source, target, 'related concept');
+        });
+
+        parseList(row.related_cases).forEach((target) => {
+          addNode(target, { label: target, type: 'case', definition: '' });
+          addLink(source, target, 'court case');
+        });
+
+        parseList(row.related_clauses).forEach((target) => {
+          addNode(target, { label: target, type: normalizeType('clause', target), definition: '' });
+          addLink(source, target, 'constitutional clause');
+        });
+
+        if (row.real_world_example?.trim()) {
+          const ex = row.real_world_example.trim();
+          addNode(ex, { label: ex, type: 'example', definition: 'Real-world example linked to concept.' });
+          addLink(source, ex, 'real-world example');
         }
+      });
 
-        document.getElementById("narrative-title").innerText = title;
-        document.getElementById("narrative-text").innerText = text;
-        
-        document.getElementById("labor-breakdown").innerHTML = `
-            You ended the month with <strong>${hours.toFixed(2)} hours</strong> of free time.<br>
-            As per the rule, you worked those hours at your job for <strong>$${wage}.00/hr</strong>.<br>
-            <strong>Wages Added to Wallet:</strong> $${earnings.toFixed(2)}
-        `;
-
-        document.getElementById("final-score").innerText = "Final Economic Wealth: $" + total.toFixed(2);
+      populateConceptDropdown();
     }
-</script>
+
+    function populateConceptDropdown() {
+      const select = document.getElementById('conceptSelect');
+      select.innerHTML = '';
+
+      const concepts = [...state.allNodes.values()]
+        .filter((n) => n.type === 'concept')
+        .sort((a, b) => a.label.localeCompare(b.label));
+
+      concepts.forEach((node) => {
+        const opt = document.createElement('option');
+        opt.value = node.id;
+        opt.textContent = node.label;
+        select.appendChild(opt);
+      });
+
+      const defaults = ['Federalism', 'Separation of Powers', 'Judicial Review', 'Commerce Clause', 'Civil Liberties'];
+      const firstMatch = defaults.find((x) => concepts.some((c) => c.id === x));
+      if (firstMatch) select.value = firstMatch;
+    }
+
+    function neighborsOf(nodeId) {
+      return state.allLinks.filter((l) => l.source === nodeId || l.target === nodeId);
+    }
+
+    function revealNode(nodeId) {
+      if (state.visibleNodes.has(nodeId)) return;
+      const full = state.allNodes.get(nodeId);
+      if (full) state.visibleNodes.set(nodeId, { ...full });
+    }
+
+    function revealLink(link) {
+      if (!state.visibleLinks.some((l) => l.key === link.key)) {
+        state.visibleLinks.push({ ...link });
+      }
+    }
+
+    function expandFrom(nodeId, userInitiated = true) {
+      revealNode(nodeId);
+      const neighbors = neighborsOf(nodeId);
+      if (state.teacherMode && userInitiated) {
+        neighbors.forEach((lnk) => {
+          if (!state.hiddenQueue.some((q) => q.key === lnk.key)) state.hiddenQueue.push(lnk);
+        });
+      } else {
+        neighbors.forEach((lnk) => {
+          revealNode(lnk.source);
+          revealNode(lnk.target);
+          revealLink(lnk);
+        });
+      }
+      renderGraph();
+    }
+
+    function showNodeInfo(node) {
+      state.selectedNode = node;
+      const details = state.allNodes.get(node.id) || node;
+      document.getElementById('infoTitle').textContent = details.label;
+      document.getElementById('infoType').textContent = `Type: ${details.type}`;
+      document.getElementById('infoDefinition').textContent = details.definition || 'No definition provided in source data.';
+      document.getElementById('infoExample').textContent = details.real_world_example || (details.type === 'example' ? details.label : '—');
+      document.getElementById('infoQuestion').textContent = details.practice_question || '—';
+
+      const cases = document.getElementById('infoCases');
+      const clauses = document.getElementById('infoClauses');
+      cases.innerHTML = '';
+      clauses.innerHTML = '';
+
+      (details.related_cases || []).forEach((txt) => {
+        const pill = document.createElement('span');
+        pill.className = 'pill';
+        pill.textContent = txt;
+        cases.appendChild(pill);
+      });
+      (details.related_clauses || []).forEach((txt) => {
+        const pill = document.createElement('span');
+        pill.className = 'pill';
+        pill.textContent = txt;
+        clauses.appendChild(pill);
+      });
+
+      if (!cases.children.length) cases.textContent = '—';
+      if (!clauses.children.length) clauses.textContent = '—';
+    }
+
+    function renderGraph() {
+      const graphRect = document.getElementById('graphWrap').getBoundingClientRect();
+      const width = Math.max(680, graphRect.width);
+      const height = Math.max(520, graphRect.height);
+      svg.attr('viewBox', `0 0 ${width} ${height}`);
+
+      const nodes = [...state.visibleNodes.values()];
+      const links = state.quizMode ? [] : state.visibleLinks.slice();
+
+      if (!simulation) {
+        simulation = d3.forceSimulation(nodes)
+          .force('link', d3.forceLink(links).id((d) => d.id).distance(130).strength(0.7))
+          .force('charge', d3.forceManyBody().strength(-380))
+          .force('center', d3.forceCenter(width / 2, height / 2))
+          .force('collision', d3.forceCollide().radius(45));
+      } else {
+        simulation.nodes(nodes);
+        simulation.force('link').links(links);
+        simulation.force('center', d3.forceCenter(width / 2, height / 2));
+        simulation.alpha(0.75).restart();
+      }
+
+      const linkSel = linkLayer.selectAll('line').data(links, (d) => d.key);
+      linkSel.exit().remove();
+      const linkEnter = linkSel.enter().append('line').attr('stroke', state.highlightOn ? '#f39c12' : '#b8c4dc').attr('stroke-width', state.highlightOn ? 3.5 : 2);
+      const mergedLinks = linkEnter.merge(linkSel)
+        .attr('stroke', state.highlightOn ? '#f39c12' : '#b8c4dc')
+        .attr('stroke-width', state.highlightOn ? 3.5 : 2);
+
+      const labelSel = linkLabelLayer.selectAll('text').data(links, (d) => `lbl-${d.key}`);
+      labelSel.exit().remove();
+      const labelEnter = labelSel.enter().append('text').attr('font-size', 11).attr('fill', '#5f6b85').attr('text-anchor', 'middle').text((d) => d.relation);
+      const mergedLabels = labelEnter.merge(labelSel);
+
+      const nodeSel = nodeLayer.selectAll('g.node').data(nodes, (d) => d.id);
+      nodeSel.exit().remove();
+
+      const nodeEnter = nodeSel.enter().append('g').attr('class', 'node').style('cursor', 'pointer')
+        .on('click', (event, d) => {
+          showNodeInfo(d);
+          expandFrom(d.id, true);
+        })
+        .call(d3.drag()
+          .on('start', (event, d) => {
+            if (!event.active) simulation.alphaTarget(0.3).restart();
+            d.fx = d.x;
+            d.fy = d.y;
+          })
+          .on('drag', (event, d) => {
+            d.fx = event.x;
+            d.fy = event.y;
+          })
+          .on('end', (event, d) => {
+            if (!event.active) simulation.alphaTarget(0);
+            d.fx = null;
+            d.fy = null;
+          }));
+
+      nodeEnter.append('circle')
+        .attr('r', 26)
+        .attr('stroke', '#fff')
+        .attr('stroke-width', 2);
+
+      nodeEnter.append('text')
+        .attr('class', 'node-label')
+        .attr('text-anchor', 'middle')
+        .attr('dy', 42)
+        .attr('fill', '#31415f')
+        .attr('font-size', 13)
+        .attr('font-weight', 600)
+        .text((d) => d.label.length > 25 ? `${d.label.slice(0, 23)}…` : d.label);
+
+      const mergedNodes = nodeEnter.merge(nodeSel);
+      mergedNodes.select('circle').attr('fill', (d) => typeColors[d.type] || '#2f80ed');
+
+      simulation.on('tick', () => {
+        mergedLinks
+          .attr('x1', (d) => d.source.x)
+          .attr('y1', (d) => d.source.y)
+          .attr('x2', (d) => d.target.x)
+          .attr('y2', (d) => d.target.y);
+
+        mergedLabels
+          .attr('x', (d) => (d.source.x + d.target.x) / 2)
+          .attr('y', (d) => (d.source.y + d.target.y) / 2 - 4);
+
+        mergedNodes.attr('transform', (d) => `translate(${d.x},${d.y})`);
+      });
+    }
+
+    function resetMap() {
+      state.visibleNodes.clear();
+      state.visibleLinks = [];
+      state.hiddenQueue = [];
+      state.selectedNode = null;
+      const selected = document.getElementById('conceptSelect').value;
+      expandFrom(selected, false);
+    }
+
+    function revealTeacherStep() {
+      const next = state.hiddenQueue.shift();
+      if (!next) return;
+      revealNode(next.source);
+      revealNode(next.target);
+      revealLink(next);
+      renderGraph();
+    }
+
+    async function loadCsv(url) {
+      if (!url) {
+        parseCsvData(SAMPLE_CSV);
+        return;
+      }
+
+      try {
+        const resp = await fetch(url);
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const text = await resp.text();
+        parseCsvData(text);
+      } catch (err) {
+        console.warn('CSV load failed; using sample data.', err);
+        parseCsvData(SAMPLE_CSV);
+      }
+    }
+
+    function revealQuizLinks() {
+      const selected = state.selectedNode || state.visibleNodes.get(document.getElementById('conceptSelect').value);
+      if (!selected) return;
+      neighborsOf(selected.id).forEach((lnk) => {
+        revealNode(lnk.source);
+        revealNode(lnk.target);
+        revealLink(lnk);
+      });
+      renderGraph();
+    }
+
+    function exportAsPng() {
+      const svgNode = document.getElementById('graph');
+      const serializer = new XMLSerializer();
+      const svgText = serializer.serializeToString(svgNode);
+      const blob = new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = svgNode.viewBox.baseVal.width || svgNode.clientWidth;
+        canvas.height = svgNode.viewBox.baseVal.height || svgNode.clientHeight;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0);
+        URL.revokeObjectURL(url);
+
+        const link = document.createElement('a');
+        link.download = 'ap-gov-concept-map.png';
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+      };
+      img.src = url;
+    }
+
+    function bindUI() {
+      document.getElementById('loadStart').addEventListener('click', () => {
+        resetMap();
+        const selected = document.getElementById('conceptSelect').value;
+        const startNode = state.visibleNodes.get(selected);
+        if (startNode) showNodeInfo(startNode);
+      });
+
+      document.getElementById('resetMap').addEventListener('click', resetMap);
+      document.getElementById('revealQuiz').addEventListener('click', revealQuizLinks);
+      document.getElementById('exportPng').addEventListener('click', exportAsPng);
+
+      document.getElementById('quizMode').addEventListener('change', (e) => {
+        state.quizMode = e.target.checked;
+        document.getElementById('revealQuiz').disabled = !state.quizMode;
+        renderGraph();
+      });
+
+      document.getElementById('teacherMode').addEventListener('change', (e) => {
+        state.teacherMode = e.target.checked;
+        document.getElementById('appRoot').classList.toggle('teacher-mode', state.teacherMode);
+        state.hiddenQueue = [];
+      });
+
+      document.getElementById('revealStep').addEventListener('click', revealTeacherStep);
+      document.getElementById('highlightLinks').addEventListener('click', () => {
+        state.highlightOn = !state.highlightOn;
+        renderGraph();
+      });
+
+      document.getElementById('reloadData').addEventListener('click', async () => {
+        await loadCsv(document.getElementById('csvUrl').value.trim());
+        resetMap();
+      });
+
+      window.addEventListener('resize', () => renderGraph());
+    }
+
+    (async function init() {
+      bindUI();
+      await loadCsv('');
+      resetMap();
+      const selected = document.getElementById('conceptSelect').value;
+      const startNode = state.visibleNodes.get(selected);
+      if (startNode) showNodeInfo(startNode);
+    })();
+  </script>
 </body>
 </html>
